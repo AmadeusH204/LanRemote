@@ -1,0 +1,17 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Large binaries (download via FFmpeg release into bin/ffmpeg.exe)
+bin/
+
+# Runtime logs & local config (contains personal PIN & speaker ID)
+*.log
+lan_remote_config.json
+
+# Archives & OS files
+*.zip
+.DS_Store
+Thumbs.db

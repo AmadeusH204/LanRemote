@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LanRemote" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>LanRemote 局域网远程控制</title>
+  <link rel="stylesheet" href="/style.css?v=7" />
+</head>
+<body>
+  <!-- Login / Pairing Screen -->
+  <div id="loginScreen" class="screen active">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+        </div>
+        <div>
+          <h1>LanRemote</h1>
+          <p>局域网低延迟远程控制</p>
+        </div>
+      </div>
+
+      <form id="loginForm" autocomplete="off">
+        <label for="pinInput">输入电脑端 6 位 PIN 码</label>
+        <input
+          id="pinInput"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="8"
+          placeholder="例如 123456"
+          required
+        />
+        <button id="connectBtn" type="submit" class="btn-primary">连接电脑</button>
+        <p id="loginError" class="error-text"></p>
+      </form>
+
+      <div class="tips">
+        <span>提示：在 Safari / Chrome 中点击「添加到主屏幕」可全屏像原生 App 一样使用。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remote Desktop Screen -->
+  <div id="remoteScreen" class="screen">
+    <div id="videoStage">
+      <video id="remoteVideo" autoplay playsinline muted></video>
+      <audio id="remoteAudio" autoplay playsinline></audio>
+      <div id="touchLayer"></div>
+      <div id="touchRipple"></div>
+
+      <!-- Connecting / Reconnecting overlay -->
+      <div id="statusBanner" class="status-banner hidden">正在建立低延迟连接...</div>
+
+      <!-- Tap to unmute chip (iOS/Android autoplay policy) -->
+      <button id="unmuteBanner" class="unmute-banner hidden" type="button">
+        🔊 点击开启电脑声音
+      </button>
+
+      <!-- Live latency badge -->
+      <div id="statsChip" class="stats-chip hidden">
+        <span id="statsText">-- ms</span>
+      </div>
+
+      <!-- Zoom reset chip -->
+      <button id="zoomResetChip" class="zoom-chip hidden" type="button">
+        🔍 <span id="zoomText">1.0x</span> · 复位
+      </button>
+
+      <!-- View-only badge -->
+      <button id="viewOnlyBadge" class="viewonly-chip hidden" type="button">
+        👁️ 仅观看模式 · 点击恢复操控
+      </button>
+    </div>
+
+    <!-- Floating Draggable HUD Pill -->
+    <div id="hudDock" class="hud-dock">
+      <button id="hudToggle" class="hud-fab" type="button" title="展开/收起控制栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+      </button>
+
+      <div id="hudMenu" class="hud-menu hidden">
+        <button id="btnMode" class="hud-btn" type="button">
+          <span class="hud-icon">👆</span>
+          <span id="modeLabel">直触</span>
+        </button>
+        <button id="btnViewOnly" class="hud-btn" type="button">
+          <span class="hud-icon">👁️</span>
+          <span>仅观看</span>
+        </button>
+        <button id="btnPrivacy" class="hud-btn" type="button">
+          <span class="hud-icon">🕶️</span>
+          <span>隐私黑屏</span>
+        </button>
+        <button id="btnHostMute" class="hud-btn" type="button">
+          <span class="hud-icon">🔕</span>
+          <span>电脑静音</span>
+        </button>
+        <button id="btnKeyboard" class="hud-btn" type="button">
+          <span class="hud-icon">⌨️</span>
+          <span>键盘</span>
+        </button>
+        <button id="btnRightClick" class="hud-btn" type="button">
+          <span class="hud-icon">🖱️</span>
+          <span>右键</span>
+        </button>
+        <button id="btnClipboard" class="hud-btn" type="button">
+          <span class="hud-icon">📋</span>
+          <span>剪贴板</span>
+        </button>
+        <button id="btnAudio" class="hud-btn" type="button">
+          <span class="hud-icon" id="audioIcon">🔇</span>
+          <span>声音</span>
+        </button>
+        <button id="btnPower" class="hud-btn" type="button">
+          <span class="hud-icon">⚡</span>
+          <span>电源</span>
+        </button>
+        <button id="btnSettings" class="hud-btn" type="button">
+          <span class="hud-icon">⚙️</span>
+          <span>设置</span>
+        </button>
+        <button id="btnFullscreen" class="hud-btn" type="button">
+          <span class="hud-icon">⛶</span>
+          <span>全屏</span>
+        </button>
+        <button id="btnDisconnect" class="hud-btn danger" type="button">
+          <span class="hud-icon">✕</span>
+          <span>断开</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Keyboard & Shortcut Drawer -->
+    <div id="keyboardDrawer" class="drawer hidden">
+      <div class="drawer-header">
+        <span>键盘与快捷键</span>
+        <button class="drawer-close" data-close="keyboardDrawer" type="button">完成</button>
+      </div>
+
+      <div class="ime-row">
+        <input id="imeInput" type="text" placeholder="在此输入中文或英文，点发送直接打到电脑..." />
+        <button id="btnSendText" class="btn-small primary" type="button">发送</button>
+        <button id="btnSendEnter" class="btn-small" type="button">回车</button>
+      </div>
+
+      <div class="shortcut-grid">
+        <button class="key-btn" data-key="Escape" type="button">Esc</button>
+        <button class="key-btn" data-key="Tab" type="button">Tab</button>
+        <button class="key-btn" data-key="MetaLeft" type="button">Win</button>
+        <button class="key-btn" data-key="Backspace" type="button">⌫ 退格</button>
+        <button class="key-btn" data-key="Delete" type="button">Del</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyC" type="button">Ctrl+C</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyV" type="button">Ctrl+V</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyZ" type="button">Ctrl+Z</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyS" type="button">Ctrl+S</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyA" type="button">Ctrl+A</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyF" type="button">Ctrl+F</button>
+        <button class="key-btn" data-shortcut="ControlLeft,KeyW" type="button">Ctrl+W</button>
+        <button class="key-btn" data-shortcut="MetaLeft,KeyE" type="button">此电脑</button>
+        <button class="key-btn" data-shortcut="AltLeft,Tab" type="button">Alt+Tab</button>
+        <button class="key-btn" data-shortcut="MetaLeft,KeyD" type="button">显示桌面</button>
+        <button class="key-btn" data-shortcut="AltLeft,F4" type="button">关闭窗口</button>
+        <button class="key-btn" data-shortcut="ControlLeft,ShiftLeft,Escape" type="button">任务管理器</button>
+        <button class="key-btn" data-key="ArrowLeft" type="button">←</button>
+        <button class="key-btn" data-key="ArrowUp" type="button">↑</button>
+        <button class="key-btn" data-key="ArrowDown" type="button">↓</button>
+        <button class="key-btn" data-key="ArrowRight" type="button">→</button>
+        <button class="key-btn" data-key="AudioVolumeDown" type="button">🔉 音量-</button>
+        <button class="key-btn" data-key="AudioVolumeUp" type="button">🔊 音量+</button>
+        <button class="key-btn" data-key="AudioVolumeMute" type="button">🔇 静音</button>
+      </div>
+    </div>
+
+    <!-- Clipboard Modal -->
+    <div id="clipboardModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="drawer-header">
+          <span>剪贴板互通</span>
+          <button class="drawer-close" data-close="clipboardModal" type="button">关闭</button>
+        </div>
+        <textarea id="clipboardText" rows="5" placeholder="粘贴手机内容发送到电脑，或拉取电脑剪贴板内容..."></textarea>
+        <div class="modal-actions">
+          <button id="btnPullClip" class="btn-small" type="button">从电脑拉取</button>
+          <button id="btnCopyLocal" class="btn-small" type="button">复制到手机</button>
+          <button id="btnPushClip" class="btn-small primary" type="button">发送到电脑</button>
+        </div>
+        <p id="clipStatus" class="hint-text"></p>
+      </div>
+    </div>
+
+    <!-- Power Modal -->
+    <div id="powerModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="drawer-header">
+          <span>远程电源管理</span>
+          <button class="drawer-close" data-close="powerModal" type="button">关闭</button>
+        </div>
+        <div class="power-grid">
+          <button class="power-btn" data-power="lock" type="button">
+            <span class="power-icon">🔒</span>
+            <span>锁定电脑</span>
+          </button>
+          <button class="power-btn" data-power="sleep" type="button">
+            <span class="power-icon">🌙</span>
+            <span>睡眠</span>
+          </button>
+          <button class="power-btn warn" data-power="restart" type="button">
+            <span class="power-icon">🔄</span>
+            <span>重启电脑</span>
+          </button>
+          <button class="power-btn danger" data-power="shutdown" type="button">
+            <span class="power-icon">⏻</span>
+            <span>关机</span>
+          </button>
+        </div>
+        <p class="hint-text">提示：重启和关机需要二次确认，执行前会自动关闭隐私黑屏并恢复电脑扬声器。</p>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="drawer-header">
+          <span>串流与操控设置</span>
+          <button class="drawer-close" data-close="settingsModal" type="button">关闭</button>
+        </div>
+
+        <div class="setting-item">
+          <label for="qualitySelect">画质与帧率</label>
+          <select id="qualitySelect"></select>
+        </div>
+
+        <div class="setting-item">
+          <label for="monitorSelect">选择显示器</label>
+          <select id="monitorSelect"></select>
+        </div>
+
+        <div class="setting-item">
+          <label for="sensitivityRange">触控板灵敏度：<span id="sensitivityVal">1.5x</span></label>
+          <input id="sensitivityRange" type="range" min="0.5" max="3.5" step="0.1" value="1.5" />
+        </div>
+
+        <div class="setting-item row">
+          <span>显示延迟统计</span>
+          <input id="showStatsToggle" type="checkbox" checked />
+        </div>
+
+        <div class="modal-actions">
+          <button id="btnWakeScreen" class="btn-small" type="button">唤醒电脑屏幕</button>
+          <button id="btnReconnect" class="btn-small primary" type="button">重连画面</button>
+        </div>
+        <p id="encoderInfo" class="hint-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=7"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "lan-remote",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Low-latency LAN remote desktop server with WebRTC + NVENC for iPad/Phone PWA",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "werift": "^0.21.1",
+    "ws": "^8.18.0"
+  }
+}
