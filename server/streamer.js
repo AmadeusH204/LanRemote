@@ -158,8 +158,15 @@ export class StreamManager extends EventEmitter {
     const preset = this.getPreset();
     const scaleFilter =
       preset.maxWidth > 0
-        ? `,scale='min(${preset.maxWidth},iw)':'min(${preset.maxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`
-        : `,scale=trunc(iw/2)*2:trunc(ih/2)*2`;
+        ? `,scale='min(${preset.maxWidth},iw)':'min(${preset.maxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:in_range=pc:out_range=tv:out_color_matrix=bt709`
+        : `,scale=trunc(iw/2)*2:trunc(ih/2)*2:in_range=pc:out_range=tv:out_color_matrix=bt709`;
+
+    const colorTags = [
+      '-color_range', 'tv',
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+    ];
 
     const rtpTarget = `rtp://127.0.0.1:${VIDEO_RTP_PORT}?pkt_size=1000`;
 
@@ -170,6 +177,7 @@ export class StreamManager extends EventEmitter {
       '-zerolatency', '1',
       '-bf', '0',
       '-profile:v', 'baseline',
+      ...colorTags,
       '-rc', 'cbr',
       '-b:v', preset.bitrate,
       '-maxrate', preset.maxrate,
@@ -188,6 +196,7 @@ export class StreamManager extends EventEmitter {
       '-tune', 'zerolatency',
       '-profile:v', 'baseline',
       '-bf', '0',
+      ...colorTags,
       '-b:v', preset.bitrate,
       '-maxrate', preset.maxrate,
       '-bufsize', preset.bufsize,
